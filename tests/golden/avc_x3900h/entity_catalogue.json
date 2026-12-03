@@ -764,6 +764,13 @@
  },
  {
   "enabled": true,
+  "key": "select_auto_standby",
+  "kind": "control",
+  "platform": "select",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
   "key": "select_dimmer",
   "kind": "control",
   "platform": "select",
