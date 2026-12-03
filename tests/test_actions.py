@@ -58,3 +58,32 @@ async def test_the_catalogue_has_a_button_per_supported_action(make_device):
     keys = {e.key for e in catalog.build(dev) if e.platform == "button"}
     assert {f"button_{action_id}" for action_id in SAVE_COMMANDS} <= keys
     await dev.async_stop()
+
+
+TUNER_COMMANDS = {
+    "tuner_frequency_up": "TFANUP",
+    "tuner_frequency_down": "TFANDOWN",
+    "tuner_preset_up": "TPANUP",
+    "tuner_preset_down": "TPANDOWN",
+}
+
+
+def test_the_profile_lists_the_tuner_step_actions():
+    actions = load_profile().actions
+    for action_id, command in TUNER_COMMANDS.items():
+        assert actions[action_id]["feature"] == "TUNER"
+        assert actions[action_id]["command"] == command
+
+
+async def test_tuner_buttons_follow_the_tuner_function_and_send_their_command(make_device):
+    dev, telnet = await _started(make_device)
+    assert dev.discovery.supports("TUNER")
+    assert set(TUNER_COMMANDS) <= set(dev.supported_actions())
+    await dev.async_run_action("tuner_preset_up")
+    assert telnet.sent == ["TPANUP"]
+    dev.discovery.features = {f for f in dev.discovery.features if f != "TUNER"}
+    assert not set(TUNER_COMMANDS) & set(dev.supported_actions())
+    telnet.sent.clear()
+    await dev.async_run_action("tuner_preset_up")
+    assert telnet.sent == []
+    await dev.async_stop()
