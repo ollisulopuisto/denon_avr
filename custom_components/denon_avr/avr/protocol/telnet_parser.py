@@ -161,10 +161,15 @@ class TelnetParser:
             return False
         self._track_list(line)
         try:
-            return self._dispatch(line, state)
+            applied = self._dispatch(line, state)
         except (ValueError, IndexError) as err:
             _LOGGER.debug("Ignoring unparsable line %r: %s", line, err)
             return False
+        if not applied and not self.understands(line):
+            # A reply in a format the profile does not match yet: make it visible with
+            # debug logging on. Understood lines that changed nothing are not logged.
+            _LOGGER.debug("Line not recognised: %r", line)
+        return applied
 
     # Dispatch order matters because several prefixes overlap.
     def _dispatch(self, line: str, state: AvrState) -> bool:
