@@ -35,6 +35,12 @@
  "control:auto_lip_sync=True": [
   "SSHOSALS ON"
  ],
+ "control:auto_standby='15M'": [
+  "STBY15M"
+ ],
+ "control:auto_standby='OFF'": [
+  "STBYOFF"
+ ],
  "control:bass=-2.0": [
   "PSBAS 48"
  ],

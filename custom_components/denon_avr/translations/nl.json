@@ -335,6 +335,9 @@
       "eco_mode": {
         "name": "Eco-modus"
       },
+      "auto_standby": {
+        "name": "Automatische stand-by"
+      },
       "dimmer": {
         "name": "Dimmer"
       },
