@@ -21,18 +21,29 @@ class DeviceInfo:
     # (they describe the streaming module, not the AVR).
     network_module_version: str | None = None
     firmware_revision: str | None = None
+    firmware_build: str | None = None
+    dts_version: str | None = None
     # As reported: DeviceInfoVers, CommApiVers, Gen, BrandCode, capability_version, moduleType.
     versions: dict[str, str] = field(default_factory=dict)
     zone_count: int = 1
 
     @property
+    def firmware_label(self) -> str | None:
+        """The firmware version with the DTS decoder version, e.g. '3.139.173 · DTS 3.90.50.82'."""
+
+        if self.firmware_version and self.dts_version:
+            return f"{self.firmware_version} · DTS {self.dts_version}"
+        return self.firmware_version
+
+    @property
     def hardware_label(self) -> str | None:
-        """The interface type with the reported protocol version."""
+        """The network module with the reported protocol version, e.g. 'Aios 6.5V (CommApi 0301)'."""
 
         api = self.versions.get("CommApiVers")
-        if self.hardware_type and api:
-            return f"{self.hardware_type} (CommApi {api})"
-        return self.hardware_type or api
+        module = self.versions.get("moduleType")
+        if module and api:
+            return f"{module} (CommApi {api})"
+        return module or (f"CommApi {api}" if api else None)
 
 
 @dataclass
@@ -287,6 +298,10 @@ class AvrState:
     crossovers: dict[str, int] = field(default_factory=dict)
     # Per speaker group size token from SSSPC, keyed by group code.
     speaker_sizes: dict[str, str] = field(default_factory=dict)
+    # Control id -> the token as the receiver last wrote it (for example '70' or '060').
+    wire_forms: dict[str, str] = field(default_factory=dict)
+    # Control id -> the prefix variant the receiver answered with (for example 'SSSWO ').
+    wire_prefixes: dict[str, str] = field(default_factory=dict)
     # Now-playing media for network sources, from the HEOS CLI (see transport).
     now_playing: NowPlaying = field(default_factory=NowPlaying)
     # Manual graphic-EQ state is owned by the device's GraphicEqController, not here, because it

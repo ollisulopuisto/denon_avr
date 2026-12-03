@@ -253,3 +253,166 @@ async def test_a_group_that_keeps_triggering_itself_is_braked(make_device, monke
     assert dev._sync.stats["refresh_groups"].get("front_speaker", 0) == 3
     assert sum("runs too often" in r.message for r in caplog.records) == 1
     await dev.async_stop()
+
+
+
+HDMI_BLOCK = ["SSHOSCON ON", "SSHOSRSS POS", "SSHOSCONPOF ALL", "SSHOSCONSTS LAS", "SSHOSPAS OFF",
+              "SSHOSTAS ON", "SSHOSCONARC ON", "SSHOSCONPSV OFF", "SSHOS END"]
+
+
+@pytest.mark.parametrize("fixture", ["avc_x3900h", "avr_x3600h"])
+async def test_hdmi_setup_and_audio_menu_lines_are_modelled_without_loop(make_device, fixture):
+    """A video web read makes the receiver push SSHOS and SSAUDSTS; only a real change re-reads it."""
+
+    import asyncio
+
+    dev, _session, telnet, _fx = make_device(fixture)
+    await dev.async_discover()
+    await dev.async_start()
+    block = list(HDMI_BLOCK)
+    real = dev._webconfig.async_get
+
+    async def get(section, type_id, extra=None):
+        if section == "video" and type_id == 3:
+            lines = block + ["SSAUDSTS 0212202012100000"]
+            asyncio.get_running_loop().call_later(0.01, lambda: [telnet.feed(x) for x in lines])
+        return await real(section, type_id, extra)
+
+    dev._webconfig.async_get = get
+    unknown = dev._sync.stats["lines_unknown"]
+    await dev._sync.refresh_web("video")
+    await _settle(telnet)
+    assert dev.state.values["hdmi_setup_PAS"] == "OFF"
+    assert dev.state.values["audio_menu_status"] == "0212202012100000"
+    groups = dict(dev._sync.stats["refresh_groups"])
+    for _ in range(3):
+        await dev._sync.refresh_web("video")
+        await _settle(telnet)
+    assert dev._sync.stats["refresh_groups"] == groups
+    block[0] = "SSHOSCON OFF"
+    telnet.feed("SSHOSCON OFF")
+    await _settle(telnet)
+    await asyncio.sleep(1.2)
+    await _settle(telnet)
+    assert dev._sync.stats["refresh_groups"].get("hdmi_setup_web", 0) == groups.get("hdmi_setup_web", 0) + 1
+    telnet.feed("SSAUDSTS 0222102012100000")
+    await _settle(telnet)
+    await asyncio.sleep(1.2)
+    await _settle(telnet)
+    after = dict(dev._sync.stats["refresh_groups"])
+    assert after.get("audio_menu_web", 0) == groups.get("audio_menu_web", 0) + 1
+    await asyncio.sleep(1.5)
+    await _settle(telnet)
+    assert dev._sync.stats["refresh_groups"] == after
+    assert dev._sync.stats["lines_unknown"] == unknown
+    await dev.async_stop()
+
+
+async def test_auto_lip_sync_keeps_its_own_control(make_device):
+    dev, _session, telnet, _fx = make_device("avc_x3900h")
+    await dev.async_discover()
+    await dev.async_start()
+    telnet.feed("SSHOSALS ON")
+    await _settle(telnet)
+    assert "hdmi_setup_ALS" not in dev.state.values
+    await dev.async_stop()
+
+
+async def test_grayed_hdmi_item_shows_its_own_setting(make_device):
+    import conftest
+
+    web_setting_attributes = conftest.load_ha_module("helpers").web_setting_attributes
+
+    dev, _session, telnet, _fx = make_device("avc_x3900h")
+    await dev.async_discover()
+    await dev.async_start()
+    for line in HDMI_BLOCK:
+        telnet.feed(line)
+    await _settle(telnet)
+    video = dev.video_config
+    await video.refresh()
+    assert video.present("hdmi_pass_through") and not video.available("hdmi_pass_through")
+    assert video.value("hdmi_pass_through") == "1"
+    assert web_setting_attributes(dev, video, "hdmi_pass_through") == {"settable": False, "own_setting": "off"}
+    assert web_setting_attributes(dev, video, "hdmi_control") == {"settable": True, "own_setting": "on"}
+    await dev.async_stop()
+
+
+@pytest.mark.parametrize("fixture", ["avc_x3900h", "avr_x3600h"])
+async def test_web_echo_lines_are_known_and_quiet(make_device, fixture):
+    dev, _session, telnet, _fx = make_device(fixture)
+    await dev.async_discover()
+    await dev.async_start()
+    lines = ["SSAUDSTS 0212102012100000", "SSHOSCON ON", "SSHOSRSS POS", "SSHOSCONPOF ALL", "SSHOSCONSTS LAS",
+             "SSHOSPAS OFF", "SSHOSTAS ON", "SSHOSCONARC ON", "SSHOSCONPSV OFF", "SSHOS END"]
+    before = dict(dev._sync.stats["refresh_groups"])
+    unknown = dev._sync.stats["lines_unknown"]
+    for _ in range(3):
+        for line in lines:
+            telnet.feed(line)
+        await _settle(telnet)
+    assert dev._sync.stats["lines_unknown"] == unknown
+    assert dev._sync.stats["refresh_groups"] == before
+    await dev.async_stop()
+
+
+@pytest.mark.parametrize("fixture", ["avc_x3900h", "avr_x3600h"])
+async def test_hdmi_setup_and_audio_menu_are_asked_on_connect(make_device, fixture):
+    """The AVR-X3600H only pushes SSHOS on a change, so ask for it on connect."""
+
+    dev, _session, telnet, _fx = make_device(fixture)
+    await dev.async_discover()
+    queries = dev._sync.resync_queries()
+    assert "SSHOS ?" in queries and "SSAUDSTS ?" in queries
+
+
+@pytest.mark.parametrize(("token", "write"), [("70", "SSVCTZMALIM 60"), ("070", "SSVCTZMALIM 060")])
+async def test_numeric_enum_follows_the_receivers_spelling(make_device, token, write):
+    dev, _session, telnet, _fx = make_device("avc_x3900h")
+    await dev.async_discover()
+    await dev.async_start()
+    telnet.feed(f"SSVCTZMALIM {token}")
+    await _settle(telnet)
+    assert dev.state.values["volume_limit"] == "070"
+    telnet.sent.clear()
+    await dev.async_set_control("volume_limit", "060")
+    await _settle(telnet)
+    assert write in telnet.sent
+    await dev.async_stop()
+
+
+@pytest.mark.parametrize(("line", "control", "value", "write"), [
+    ("SSSWO L+M", "subwoofer_mode", "LFE", "SSSWO LFE"),
+    ("SSSWM L+M", "subwoofer_mode", "LFE", "SSSWM LFE"),
+    ("OPALSSET ON", "auto_lip_sync", False, "OPALSSET OFF"),
+])
+async def test_a_write_follows_the_spelling_the_receiver_answered(make_device, line, control, value, write):
+    dev, _session, telnet, _fx = make_device("avc_x3900h")
+    await dev.async_discover()
+    await dev.async_start()
+    telnet.feed(line)
+    await _settle(telnet)
+    assert dev.state.values[control] in ("L+M", True)
+    telnet.sent.clear()
+    await dev.async_set_control(control, value)
+    await _settle(telnet)
+    assert write in telnet.sent
+    await dev.async_stop()
+
+
+async def test_quick_select_names_from_blocks_and_zone2_sleep(make_device):
+    dev, _session, telnet, _fx = make_device("avc_x3900h")
+    await dev.async_discover()
+    await dev.async_start()
+    unknown = dev._sync.stats["lines_unknown"]
+    for line in ["SSQS2QSN Movie night  ", "SSQS2SRC ON", "SSQS2 END", "Z2SLP030", "OPALSDSP ON", "OPALSVAL 000",
+                 "OPSTS 0000000000000022002000200020", "SSINFSIGCOS 03", "SSINFSIGPIX 01", "SSINFSIGRES O1080p60"]:
+        telnet.feed(line)
+    await _settle(telnet)
+    assert dev.discovery.quick_select_names[2] == "Movie night"
+    assert dev.state.values["zone2_sleep_timer"] == 30
+    assert dev.state.values["option_status"] == "0000000000000022002000200020"
+    assert dev.state.readonly["color_space_input"] == "0" and dev.state.readonly["color_space_output"] == "3"
+    assert dev.state.readonly["pixel_depth_output"] == "1"
+    assert dev._sync.stats["lines_unknown"] == unknown
+    await dev.async_stop()

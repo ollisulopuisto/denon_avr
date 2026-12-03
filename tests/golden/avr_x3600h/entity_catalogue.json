@@ -77,8 +77,22 @@
   "sub_device": "audio"
  },
  {
+  "enabled": false,
+  "key": "number_subwoofer_2_level",
+  "kind": "control",
+  "platform": "number",
+  "sub_device": "audio"
+ },
+ {
   "enabled": true,
   "key": "number_sleep_timer",
+  "kind": "control",
+  "platform": "number",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "number_zone2_sleep_timer",
   "kind": "control",
   "platform": "number",
   "sub_device": null
@@ -1065,6 +1079,34 @@
  },
  {
   "enabled": true,
+  "key": "sensor_color_space_input",
+  "kind": "readonly",
+  "platform": "sensor",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "sensor_color_space_output",
+  "kind": "readonly",
+  "platform": "sensor",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "sensor_pixel_depth_input",
+  "kind": "readonly",
+  "platform": "sensor",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "sensor_pixel_depth_output",
+  "kind": "readonly",
+  "platform": "sensor",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
   "key": "sensor_hdr_output",
   "kind": "readonly",
   "platform": "sensor",
@@ -1095,13 +1137,6 @@
   "enabled": true,
   "key": "sensor_sound_mode",
   "kind": "sound_mode",
-  "platform": "sensor",
-  "sub_device": null
- },
- {
-  "enabled": true,
-  "key": "sensor_network_module",
-  "kind": "network_module",
   "platform": "sensor",
   "sub_device": null
  },

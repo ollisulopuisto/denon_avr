@@ -169,6 +169,12 @@
   "volume_scale": "REL"
  },
  "volume_display": null,
+ "wire_forms": {
+  "volume_limit": "060"
+ },
+ "wire_prefixes": {
+  "subwoofer_mode": "SSSWM "
+ },
  "zones": {
   "main": {
    "muted": false,

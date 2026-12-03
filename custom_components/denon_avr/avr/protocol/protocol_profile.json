@@ -37,6 +37,10 @@
     "PUR": "PURE DIRECT"
   },
   "grammar": {
+    "information": {"section": "general", "type": 12, "doc": "General > Information page: Firmware/Version (build code) and Firmware/DTSVersion (DTS decoder)."},
+    "status_strings": {"option_status": {"query": "OPSTS ?", "prefix": "OPSTS "}, "video_resolution": {"query": "SSINFSIGRES ?", "prefix": "SSINFSIGRES "}, "doc": "Kept as reported for diagnostics: OPSTS (32 digits) is not identified yet; SSINFSIGRES repeats SYSDV (I<input>/O<output> resolution)."},
+    "hdmi_setup": {"query": "SSHOS ?", "prefix": "SSHOS", "items": {"CON": "hdmi_control", "CONARC": "arc", "TAS": "tv_audio_switching", "CONPOF": "hdmi_power_off_control", "CONPSV": "hdmi_power_saving", "CONSTS": "pass_through_source", "RSS": "rc_select", "PAS": "hdmi_pass_through", "SMN": "smart_menu"}, "doc": "HDMI Setup as stored by the receiver, one line per item, ended by 'SSHOS END'; pushed on a change and with every read of the video web pages. A grayed item shows the value HDMI Control imposes in the menu; this line keeps the item's own setting (verified live: HDMI Pass Through OFF while the menu shows On under HDMI Control). IPM/IPS/SHP (AVR-X3600H) are kept but not yet identified."},
+    "audio_menu_status": {"query": "SSAUDSTS ?", "prefix": "SSAUDSTS ", "items": ["CenterLevelAdjust", "SubwooferLevelAdjust", "BassSync", "SurroundParameter", "Restorer", "AudioDelay", "Volume", "BilingualMode", "Audyssey", "GraphicEQ", "DiracLive", "DACFilter"], "doc": "One digit per Audio setup menu item: web display minus 1 (0 hidden, 1 grayed, 2 settable), in this order (GraphicEQ before DiracLive, unlike the web document); the last digits are spare. Pushed when it changes, for example with the sound mode."},
     "line_terminator": "\r",
     "list_terminator": "END",
     "no_signal_token": "NON",
@@ -271,6 +275,12 @@
       "prefix": "SSQSNZMA",
       "doc": "Main zone quick select preset names, one per line ('SSQSNZMAQS<n> <name>'), terminated by 'SSQSNZMA END'."
     },
+    "quick_select_blocks": {
+      "queries": ["SSQS1 ?", "SSQS2 ?", "SSQS3 ?", "SSQS4 ?"],
+      "prefix": "SSQS",
+      "name_item": "QSN",
+      "doc": "Quick select per preset as one block: 'SSQS<n>QSN <name>' then one line per stored item (SRC, VOL, SDM, ...) and 'SSQS<n> END' (AVC-X3900H; the AVR-X3600H answers SSQSNZMA instead). Only the name is used."
+    },
     "quick_select": {
       "query": "MSQUICK ?",
       "prefix": "MSQUICK",
@@ -323,6 +333,10 @@
     "video_input": {"kind": "passthrough", "name": "Video Input", "query": "SYSDV ?", "prefix": "SYSDVIN", "also_understood": ["SYSDV END"], "doc": "Video input signal as the receiver words it (1080p60 on one firmware, 1080p:60Hz on another); --- = none through the receiver."},
     "video_output": {"kind": "passthrough", "name": "Video Output", "query": "SYSDV ?", "prefix": "SYSDVOUT", "doc": "Video output signal, as the receiver words it."},
     "hdr_input": {"kind": "passthrough", "name": "HDR Input", "query": "SSINFSIGHDR ?", "prefix": "SSINFSIGHDR I", "doc": "HDR of the input signal, as the receiver words it; --- = none. Only --- seen on hardware so far."},
+    "color_space_input": {"kind": "digit", "digit": 0, "name": "Color Space Input", "query": "SSINFSIGCOS ?", "prefix": "SSINFSIGCOS ", "unknown_key": "code", "value_keys": {"0": "no_or_unknown_signal", "1": "ycbcr_422", "2": "ycbcr_444", "3": "rgb", "8": "ycbcr_420", "9": "ycbcr_422_bt2020"}, "doc": "Two digits, input then output."},
+    "color_space_output": {"kind": "digit", "digit": 1, "name": "Color Space Output", "query": "SSINFSIGCOS ?", "prefix": "SSINFSIGCOS ", "unknown_key": "code", "value_keys": {"0": "no_or_unknown_signal", "1": "ycbcr_422", "2": "ycbcr_444", "3": "rgb", "8": "ycbcr_420", "9": "ycbcr_422_bt2020"}, "doc": "Second digit of SSINFSIGCOS."},
+    "pixel_depth_input": {"kind": "digit", "digit": 0, "name": "Pixel Depth Input", "query": "SSINFSIGPIX ?", "prefix": "SSINFSIGPIX ", "unknown_key": "code", "value_keys": {"0": "no_or_unknown_signal", "1": "bit_8", "2": "bit_10", "3": "bit_12"}, "doc": "Two digits, input then output."},
+    "pixel_depth_output": {"kind": "digit", "digit": 1, "name": "Pixel Depth Output", "query": "SSINFSIGPIX ?", "prefix": "SSINFSIGPIX ", "unknown_key": "code", "value_keys": {"0": "no_or_unknown_signal", "1": "bit_8", "2": "bit_10", "3": "bit_12"}, "doc": "Second digit of SSINFSIGPIX."},
     "hdr_output": {"kind": "passthrough", "name": "HDR Output", "query": "SSINFSIGHDR ?", "prefix": "SSINFSIGHDR O", "doc": "HDR of the output signal, as the receiver words it."},
     "input_channels": {"kind": "channels", "name": "Input Channels", "query": "OPINFINS ?", "prefix": "OPINFINS", "positions": {"0": "FL", "1": "FR", "2": "C", "3": "LFE", "4": "SL", "5": "SR", "6": "SBL", "7": "SBR", "8": "SB"}, "lfe": ["LFE"], "height": [], "doc": "Channels of the input signal; pushed. Positions verified against stereo and 5.1 signals; object audio shows its bed (7.1)."},
     "active_speakers": {"kind": "channels", "name": "Active Speakers", "query": "OPINFASP ?", "prefix": "OPINFASP", "positions": {"0": "FL", "1": "FR", "2": "C", "3": "SW", "4": "SL", "5": "SR", "6": "SBL", "7": "SBR", "8": "SB", "9": "FHL", "10": "FHR", "15": "RHL", "16": "RHR"}, "lfe": ["SW"], "height": ["FHL", "FHR", "RHL", "RHR"], "doc": "Speakers that play now; pushed. Positions 0-8, 9/10 and 15/16 verified against known setups; others are counted and shown by number."},
@@ -335,7 +349,7 @@
     }
   },
   "refresh": {
-    "poll": {"doc": "Asked with the reconcile poll while the main zone is on: not (reliably) pushed, and no other line announces a change.", "queries": ["SYSDV ?", "SSINFSIGHDR ?"]},
+    "poll": {"doc": "Asked with the reconcile poll while the main zone is on: not (reliably) pushed, and no other line announces a change.", "queries": ["SYSDV ?", "SSINFSIGHDR ?", "SSINFSIGCOS ?", "SSINFSIGPIX ?"]},
     "doc": "Coalesced re-query groups. When a pushed line's prefix matches an entry in 'on', that group's 'queries' are re-sent after 'debounce' seconds; a burst of matching events collapses into a single re-query. This keeps derived state the receiver does not push on every relevant change in sync: the sound mode lists follow a signal change; the audio information (format/decoder/rate/mode) and the channel/speaker layout follow a sound mode or source change, which the receiver reports (MS/SI) but without re-sending the dependent state.",
     "groups": {
       "sound_mode_lists": {
@@ -343,7 +357,7 @@
         "on": ["SSINFAISSIG", "SSINFAISFSV", "SSINFAISFOR", "SYSDA"],
         "debounce": 1.0
       },
-      "video_info": {"doc": "Video and HDR signal info: re-read on a source, power or signal change, and once more after an HDMI handshake. Never on its own answers.", "on": ["SI", "ZM", "SSINFAISSIG"], "queries": ["SYSDV ?", "SSINFSIGHDR ?"], "debounce": 2.0, "again": 8.0},
+      "video_info": {"doc": "Video and HDR signal info: re-read on a source, power or signal change, and once more after an HDMI handshake. Never on its own answers.", "on": ["SI", "ZM", "SSINFAISSIG"], "queries": ["SYSDV ?", "SSINFSIGHDR ?", "SSINFSIGCOS ?", "SSINFSIGPIX ?"], "debounce": 2.0, "again": 8.0},
       "audio_info": {
         "queries": ["SSINFAISSIG ?", "SSINFAISFSV ?", "SSINFAISFOR ?", "SYSDA ?", "SYSMI ?"],
         "on": ["MS", "SI"],
@@ -358,6 +372,8 @@
       "speakers_web": {"doc": "A speaker setup line (also our own SSSPC/SSCFR re-queries, and PSSP: pushes; a Speaker Preset switch has its own group) re-reads the speakers web section: speaker layout, crossover and LPF value lists.", "on": ["SSSPC", "SSCFR", "PSSP:"], "queries": [], "web": ["speakers"], "debounce": 1.5},
       "graphic_eq_web": {"doc": "A graphic EQ on/off line, or a room correction (MultEQ) change that grays the EQ menu in or out, re-reads the graphic EQ curve and its availability.", "on": ["PSGEQ", "PSMULTEQ:"], "queries": [], "web": ["graphic_eq"], "debounce": 1.0},
       "front_speaker": {"doc": "A speaker layout (amp assign) change can silently reset the front speaker A/B selection (seen live): SSPAAMOD is pushed, so re-read it (SSFRSDST is part of the answer to PSFRONT?).", "on": ["SSPAAMOD"], "queries": ["PSFRONT?"], "debounce": 1.5},
+      "hdmi_setup_web": {"doc": "A changed SSHOS line (for example HDMI Control switched in the menu) re-reads the video web section, so grayed items follow at once.", "on": ["SSHOS"], "per_item": true, "queries": [], "web": ["video"], "debounce": 1.0},
+      "audio_menu_web": {"doc": "A changed SSAUDSTS (an audio menu item grayed in or out) re-reads the graphic EQ availability.", "on": ["SSAUDSTS"], "queries": [], "web": ["graphic_eq"], "debounce": 1.0},
       "speaker_preset": {"doc": "A Speaker Preset switch replaces the whole speaker setup: re-query everything speaker related on telnet and re-read the speakers and graphic EQ web documents.", "on": ["SPPR"], "queries": ["SSSPC ?", "SSCFR ?", "SSLEV ?", "SSSDE ?", "CV?", "SSLFL ?", "SSSWM ?", "PSFRONT?", "PSGEQ ?", "PSMULTEQ: ?", "PSDYNEQ ?", "PSDYNVOL ?", "PSREFLEV ?", "PSLFC ?", "PSCNTAMT ?", "PSSP: ?"], "web": ["speakers", "graphic_eq"], "debounce": 1.5}
     }
   },
@@ -547,9 +563,10 @@
       "kind": "onoff",
       "query": "SSHOSALS ?",
       "prefix": "SSHOSALS ",
+      "variants": [{"query": "OPALS ?", "prefix": "OPALSSET ", "also_understood": ["OPALSDSP", "OPALSVAL"]}],
       "on": "ON",
       "off": "OFF",
-      "doc": "Auto lip sync (automatic A/V delay), token SSHOSALS. Candidate: silent unless a video source is active; gated on the advertised AutoLipSync capability."
+      "doc": "Auto lip sync (automatic A/V delay). SSHOSALS was never answered on the AVR-X3600H or AVC-X3900H; the AVC-X3900H answers 'OPALS ?' with OPALSSET (the setting), OPALSDSP and OPALSVAL (not modelled). Gated on the advertised AutoLipSync capability."
     },
     "dynamic_volume": {
       "group": "audyssey",
@@ -634,6 +651,9 @@
       "prefix": "PSSWL ",
       "doc": "Subwoofer level, half step, 50 == 0 dB. The dB range is discovered from the receiver's SubwooferLevel block."
     },
+    "subwoofer_2_level": {"group": "speaker", "subdevice": "audio", "scope": "feature", "feature": "SubwooferLevel", "kind": "level", "query": "PSSWL ?", "prefix": "PSSWL2 ", "channel": "SW2", "doc": "Level of subwoofer 2, answered with PSSWL ? when it is configured (seen: 'PSSWL2 59')."},
+    "subwoofer_3_level": {"group": "speaker", "subdevice": "audio", "scope": "feature", "feature": "SubwooferLevel", "kind": "level", "query": "PSSWL ?", "prefix": "PSSWL3 ", "channel": "SW3", "doc": "Level of subwoofer 3, as subwoofer 2."},
+    "subwoofer_4_level": {"group": "speaker", "subdevice": "audio", "scope": "feature", "feature": "SubwooferLevel", "kind": "level", "query": "PSSWL ?", "prefix": "PSSWL4 ", "channel": "SW4", "doc": "Level of subwoofer 4, as subwoofer 2."},
     "volume_scale": {
       "group": "volume",
       "scope": "core",
@@ -651,6 +671,7 @@
       "kind": "enum",
       "query": "SSVCTZMA ?",
       "prefix": "SSVCTZMALIM ",
+      "numeric": true,
       "values": ["OFF", "060", "070", "080"],
       "labels": ["Off", "-20 dB", "-10 dB", "0 dB"],
       "name": "Volume Limit",
@@ -671,7 +692,7 @@
       "group": "surround",
       "scope": "core",
       "kind": "onoff",
-      "query": "MNZST ?",
+      "query": "MNZST?",
       "prefix": "MNZST ",
       "on": "ON",
       "off": "OFF",
@@ -685,6 +706,7 @@
       "kind": "enum",
       "query": "SSSWM ?",
       "prefix": "SSSWM ",
+      "variants": [{"query": "SSSWO ?", "prefix": "SSSWO "}],
       "values": ["LFE", "L+M"],
       "labels": ["LFE", "LFE + Main"],
       "name": "Subwoofer Mode",
@@ -717,7 +739,7 @@
       "scope": "feature",
       "feature": "SleepTimer",
       "kind": "minutes",
-      "query": "SLP ?",
+      "query": "SLP?",
       "prefix": "SLP",
       "off": "OFF",
       "min": 0,
@@ -725,6 +747,7 @@
       "step": 5,
       "doc": "Sleep timer in minutes ('OFF' when disabled). The receiver does not publish a range (its SleepTimer block is empty), so the protocol defined range is given here as a fallback."
     },
+    "zone2_sleep_timer": {"group": "system", "scope": "zone", "zone": "zone2", "kind": "minutes", "query": "Z2SLP?", "prefix": "Z2SLP", "off": "OFF", "min": 0, "max": 120, "step": 5, "doc": "Zone 2 sleep timer, same grammar as the main zone ('Z2SLPOFF', 'Z2SLP120'); answered on both receivers."},
     "eco_mode": {
       "group": "system",
       "scope": "feature",

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import logging
 import re
 
@@ -16,6 +18,20 @@ from .profile import ProtocolProfile
 _LOGGER = logging.getLogger(__name__)
 _SOUND_MODE_RE = re.compile(r"^(\d+)(.*)$")
 
+
+
+
+def canonical_enum(spec, token: str) -> str:
+    """The profile's spelling of a numeric enum token ('70' -> '070')."""
+
+    if spec.get("numeric") and token.isdigit():
+        return next((v for v in spec.get("values", []) if v.isdigit() and int(v) == int(token)), token)
+    return token
+
+def hdmi_setup_key(code: str) -> str:
+    """State key of one SSHOS item."""
+
+    return f"hdmi_setup_{code}"
 
 class TelnetParser:
     """Stateful parser that applies telnet lines to a Discovery and AvrState."""
@@ -44,6 +60,13 @@ class TelnetParser:
         for spec in profile.readonly.values():
             known.update(spec.get("also_understood", ()))
         known.update(spec.get("prefix", "") for spec in profile.introspection.values())
+        known.update(profile.grammar.get(key, {}).get("prefix", "") for key in ("hdmi_setup", "audio_menu_status"))
+        known.update(spec["prefix"] for spec in self._status_strings(profile).values())
+        known.add(profile.introspection.get("quick_select_blocks", {}).get("prefix", ""))
+        for spec in profile.controls.values():
+            for variant in spec.variants:
+                known.add(variant.get("prefix", ""))
+                known.update(variant.get("also_understood", ()))
         known.discard("")
         self._known_prefixes = tuple(sorted(known, key=len, reverse=True))
         # OPSML / OPSMLALL accumulate (index, name) to judge completeness on END.
@@ -66,6 +89,17 @@ class TelnetParser:
                     )
                 )
             ),
+            key=lambda item: len(item[0]),
+            reverse=True,
+        )
+        self._feature_matchers = sorted(
+            self._feature_matchers
+            + [(variant["prefix"], spec) for _prefix, spec in self._feature_matchers for variant in spec.variants],
+            key=lambda item: len(item[0]),
+            reverse=True,
+        )
+        self._zone_matchers = sorted(
+            ((spec.prefix, spec) for spec in profile.zone_controls() if spec.prefix),
             key=lambda item: len(item[0]),
             reverse=True,
         )
@@ -101,6 +135,8 @@ class TelnetParser:
     def understands(self, line: str) -> bool:
         """True when this parser models the line's command (whether or not it changed anything)."""
 
+        if any(line.startswith(prefix) for prefix, _spec in self._zone_matchers):
+            return True
         if not line.startswith(self._known_prefixes):
             return False
         # Zone sub-commands (Z2CV..., Z3QUICK1, ...) are deliberately not modelled yet.
@@ -174,6 +210,9 @@ class TelnetParser:
             return self._set_crossover(line[5:], state)
         if prefix_2 == "CV":
             return self._set_channel(line[2:], state.channel_trims)
+        for prefix, spec in self._zone_matchers:
+            if line.startswith(prefix):
+                return self._set_feature(spec, line[len(prefix):], state)
         if len(line) >= 2 and line[0] == "Z" and line[1].isdigit():
             return self._set_zone(int(line[1]), line[2:], state)
         if prefix_2 == "SS" and line.startswith("SSFUN"):
@@ -189,6 +228,9 @@ class TelnetParser:
             return False
         if prefix_2 == "SS" and line.startswith("SSQSNZMA"):
             return self._set_quick_select_name(line[8:])
+        blocks = self._profile.introspection.get("quick_select_blocks", {})
+        if blocks.get("prefix") and line.startswith(blocks["prefix"]):
+            return self._set_quick_select_block(line[len(blocks["prefix"]):], blocks.get("name_item", "QSN"))
         if prefix_2 == "SS" and line.startswith("SSSPC"):
             return self._set_speaker_config(line[5:], state)
         if prefix_2 == "OP" and line.startswith("OPSMLALL"):
@@ -208,9 +250,36 @@ class TelnetParser:
                 remainder = line[len(prefix):]
                 if spec.get("exact_enum") and remainder.strip() not in spec.values:
                     continue
+                if spec.variants:
+                    state.wire_prefixes[spec.id] = prefix
                 return self._set_feature(spec, remainder, state)
 
+        hdmi = self._profile.grammar.get("hdmi_setup", {})
+        if hdmi.get("prefix") and line.startswith(hdmi["prefix"]):
+            return self._set_hdmi_setup(line[len(hdmi["prefix"]):], state)
+        audio_menu = self._profile.grammar.get("audio_menu_status", {})
+        if audio_menu.get("prefix") and line.startswith(audio_menu["prefix"]):
+            return self._set_value(state, "audio_menu_status", line[len(audio_menu["prefix"]):].strip())
+        for key, spec in self._status_strings(self._profile).items():
+            if line.startswith(spec["prefix"]):
+                return self._set_value(state, key, line[len(spec["prefix"]):].strip())
+
         return False
+
+    @staticmethod
+    def _set_value(state: AvrState, key: str, value: str) -> bool:
+        if not value or state.values.get(key) == value:
+            return False
+        state.values[key] = value
+        return True
+
+    def _set_hdmi_setup(self, remainder: str, state: AvrState) -> bool:
+        """One SSHOS line: the item's own stored setting."""
+
+        item, _, value = remainder.strip().partition(" ")
+        if not item or item == self._profile.list_terminator:
+            return False
+        return self._set_value(state, hdmi_setup_key(item), value.strip())
 
     def _set_system_power(self, remainder: str, state: AvrState) -> bool:
         state.system_power = remainder.strip() == "ON"
@@ -451,6 +520,20 @@ class TelnetParser:
             )
         )
 
+    @staticmethod
+    def _status_strings(profile: ProtocolProfile) -> dict[str, dict]:
+        return {k: v for k, v in profile.grammar.get("status_strings", {}).items() if isinstance(v, dict)}
+
+    def _set_quick_select_block(self, remainder: str, name_item: str) -> bool:
+        """One 'SSQS<n><item> <value>' line; only the name item is used."""
+
+        digits = "".join(itertools.takewhile(str.isdigit, remainder))
+        item, _, value = remainder[len(digits):].partition(" ")
+        if not digits or item != name_item or not value.strip():
+            return False
+        self._discovery.quick_select_names[int(digits)] = value.strip()
+        return True
+
     def _set_quick_select_name(self, remainder: str) -> bool:
         """Parse a 'QS<n> <name>' quick select entry into the discovery model."""
 
@@ -526,6 +609,13 @@ class TelnetParser:
         self, control_id: str, spec: dict, remainder: str, state: AvrState
     ) -> bool:
         kind = spec.get("kind", "passthrough")
+        if kind == "digit":
+            token = remainder.strip()
+            for other_id, other in self._profile.readonly.items():
+                if other.get("prefix") == spec.get("prefix") and other.get("kind") == "digit":
+                    position = int(other.get("digit", 0))
+                    state.readonly[other_id] = token[position] if len(token) > position and token.isdigit() else None
+            return True
         if kind == "sample_rate":
             token = remainder.strip()
             state.readonly[control_id] = (
@@ -547,7 +637,9 @@ class TelnetParser:
         if kind == "onoff":
             state.values[spec.id] = remainder == spec.get("on", "ON")
         elif kind == "enum":
-            state.values[spec.id] = remainder
+            state.values[spec.id] = canonical_enum(spec, remainder)
+            if spec.get("numeric"):
+                state.wire_forms[spec.id] = remainder
         elif kind == "level":
             value = decode_half_step(remainder)
             if value is None:
