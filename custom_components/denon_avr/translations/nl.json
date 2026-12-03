@@ -620,6 +620,18 @@
       }
     },
     "button": {
+      "quick_select_1_save": {
+        "name": "Quick Select 1 opslaan"
+      },
+      "quick_select_2_save": {
+        "name": "Quick Select 2 opslaan"
+      },
+      "quick_select_3_save": {
+        "name": "Quick Select 3 opslaan"
+      },
+      "quick_select_4_save": {
+        "name": "Quick Select 4 opslaan"
+      },
       "eq_apply": {
         "name": "Toepassen"
       },

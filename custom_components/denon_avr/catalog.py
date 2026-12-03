@@ -85,6 +85,9 @@ def build(device, known_keys: frozenset[str] | set[str] = frozenset()) -> list[E
         add(EntityEntry("button", "eq_curve_copy", "button_eq_curve_copy", "eq"))
         add(EntityEntry("button", "eq_set_defaults", "button_eq_set_defaults", "eq"))
 
+    for action_id in device.supported_actions():
+        add(EntityEntry("button", "action", f"button_{action_id}", params={"action_id": action_id}))
+
     # media_player -------------------------------------------------------------
     for zone in discovery.zones:
         add(EntityEntry("media_player", "zone", f"media_player_{zone.id}", params={"zone": zone}))

@@ -297,6 +297,33 @@
       "doc": "OPSML lists the modes actually selectable in the CURRENT context/group, terminated by 'OPSML END'. Context aware: includes modes OPSMLALL omits (such as Auto) and marks the selected mode. Drives the sound mode select for the active group."
     }
   },
+  "actions": {
+    "doc": "Momentary commands with no state, shown as buttons. Each is gated on the function the receiver advertises in Deviceinfo.xml; 'command' is sent verbatim.",
+    "quick_select_1_save": {
+      "feature": "Quick Select1",
+      "command": "MSQUICK1 MEMORY",
+      "icon": "mdi:content-save",
+      "doc": "Store the receiver's current state into Quick Select 1, as holding the button on the remote does. This overwrites that preset."
+    },
+    "quick_select_2_save": {
+      "feature": "Quick Select2",
+      "command": "MSQUICK2 MEMORY",
+      "icon": "mdi:content-save",
+      "doc": "Store the receiver's current state into Quick Select 2, as holding the button on the remote does. This overwrites that preset."
+    },
+    "quick_select_3_save": {
+      "feature": "Quick Select3",
+      "command": "MSQUICK3 MEMORY",
+      "icon": "mdi:content-save",
+      "doc": "Store the receiver's current state into Quick Select 3, as holding the button on the remote does. This overwrites that preset."
+    },
+    "quick_select_4_save": {
+      "feature": "Quick Select4",
+      "command": "MSQUICK4 MEMORY",
+      "icon": "mdi:content-save",
+      "doc": "Store the receiver's current state into Quick Select 4, as holding the button on the remote does. This overwrites that preset."
+    }
+  },
   "receiver_type": "avr-x-2016",
   "readonly": {
     "speaker_layout_protocol": {"kind": "passthrough", "name": "Speaker output (height/wide)", "query": "PSSP: ?", "prefix": "PSSP:", "doc": "Effect speaker selection of the control protocol (PSSP:, e.g. HF = height front, FW = front wide); answers on both receivers. Read-only until its tokens are mapped and verified live."},

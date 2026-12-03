@@ -80,6 +80,9 @@ class ControlService:
     async def select_quick_select(self, number: int) -> None:
         await self._send(commands.quick_select(self._profile, number))
 
+    async def run_action(self, action_id: str) -> None:
+        await self._send(commands.action(self._profile, action_id))
+
     async def select_sound_mode_group(self, code: str) -> None:
         command = commands.sound_mode_group(self._profile, code)
         if command is None:
