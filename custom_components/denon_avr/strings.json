@@ -620,6 +620,18 @@
       }
     },
     "button": {
+      "tuner_frequency_up": {
+        "name": "Tuner Frequency Up"
+      },
+      "tuner_frequency_down": {
+        "name": "Tuner Frequency Down"
+      },
+      "tuner_preset_up": {
+        "name": "Tuner Preset Up"
+      },
+      "tuner_preset_down": {
+        "name": "Tuner Preset Down"
+      },
       "quick_select_1_save": {
         "name": "Save Quick Select 1"
       },
