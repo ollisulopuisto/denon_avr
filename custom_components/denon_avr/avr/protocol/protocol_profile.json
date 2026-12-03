@@ -299,6 +299,30 @@
   },
   "actions": {
     "doc": "Momentary commands with no state, shown as buttons. Each is gated on the function the receiver advertises in Deviceinfo.xml; 'command' is sent verbatim.",
+    "tuner_frequency_up": {
+      "feature": "TUNER",
+      "command": "TFANUP",
+      "icon": "mdi:chevron-up",
+      "doc": "Step (manual mode) or seek (auto mode) up."
+    },
+    "tuner_frequency_down": {
+      "feature": "TUNER",
+      "command": "TFANDOWN",
+      "icon": "mdi:chevron-down",
+      "doc": "Step (manual mode) or seek (auto mode) down."
+    },
+    "tuner_preset_up": {
+      "feature": "TUNER",
+      "command": "TPANUP",
+      "icon": "mdi:skip-next",
+      "doc": "Next stored preset."
+    },
+    "tuner_preset_down": {
+      "feature": "TUNER",
+      "command": "TPANDOWN",
+      "icon": "mdi:skip-previous",
+      "doc": "Previous stored preset."
+    },
     "quick_select_1_save": {
       "feature": "Quick Select1",
       "command": "MSQUICK1 MEMORY",
