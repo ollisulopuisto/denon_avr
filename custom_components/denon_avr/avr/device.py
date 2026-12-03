@@ -9,7 +9,7 @@ import aiohttp
 
 from .models import AvrState, DeviceInfo, Discovery
 from .protocol.profile import ProtocolProfile, load_profile
-from .protocol.telnet_parser import TelnetParser
+from .protocol.telnet_parser import TelnetParser, hdmi_setup_key
 from .services.control import ControlService
 from .services.discovery import DiscoveryService
 from .services.graphic_eq import GraphicEqController
@@ -38,6 +38,7 @@ class DenonAvrDevice:
         self._available = False
         self._notifier = UpdateNotifier()
         self._tasks = BackgroundTasks()
+        self._connected_once = False
         notify = self._notifier.schedule
         grammar = self._profile.grammar
 
@@ -66,7 +67,7 @@ class DenonAvrDevice:
         self._telnet = TelnetClient(
             host,
             on_line=lambda line: self._sync.handle_line(line),
-            on_connected=lambda: self._sync.resynchronise(),
+            on_connected=self._on_connected,
             on_availability=self._handle_availability,
         )
         parser = TelnetParser(self._profile, self._discovery)
@@ -91,6 +92,8 @@ class DenonAvrDevice:
             self._telnet,
             self._sync.refresh_current_sound_modes,
             self.volume_effective_max,
+            self._state.wire_forms.get,
+            self._state.wire_prefixes.get,
         )
         self._discovery_service = DiscoveryService(
             host,
@@ -102,6 +105,7 @@ class DenonAvrDevice:
             self._upnp.async_get_description,
             partial(async_probe, host),
             (self._video_config, self._speaker_config),
+            self._fetch_information,
         )
         # Auxiliary HEOS channel for network now-playing media and album art.
         self._heos = HeosClient(host, on_update=self._sync.handle_now_playing)
@@ -130,6 +134,20 @@ class DenonAvrDevice:
     @property
     def available(self) -> bool:
         return self._available
+
+    async def _fetch_information(self) -> str | None:
+        page = self._profile.grammar.get("information", {})
+        if not page:
+            return None
+        return await self._webconfig.async_get(page["section"], int(page["type"]))
+
+    def own_setting(self, control_id: str) -> str | None:
+        """The receiver's own stored value of a setup item (telnet), also while the menu shows an imposed one."""
+
+        items = self.profile.grammar.get("hdmi_setup", {}).get("items", {})
+        code = next((c for c, cid in items.items() if cid == control_id), None)
+        value = self.state.values.get(hdmi_setup_key(code)) if code else None
+        return value.lower() if value else None
 
     @property
     def profile(self) -> ProtocolProfile:
@@ -234,7 +252,20 @@ class DenonAvrDevice:
     async def async_discover(self) -> Discovery:
         """Populate the discovery model; raises ConnectionError when unreachable."""
 
-        return await self._discovery_service.discover()
+        discovery = await self._discovery_service.discover()
+        self._connected_once = False
+        return discovery
+
+    async def _on_connected(self) -> None:
+        # A reconnect may follow a firmware update (the receiver restarts): read the versions again.
+        if self._connected_once:
+            self._tasks.create(self._refresh_versions())
+        self._connected_once = True
+        await self._sync.resynchronise()
+
+    async def _refresh_versions(self) -> None:
+        if await self._discovery_service.refresh_versions():
+            self._notifier.schedule()
 
     async def async_start(self) -> None:
         """Start the telnet transport (which triggers the first resync)."""

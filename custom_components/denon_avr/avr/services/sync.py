@@ -48,7 +48,7 @@ class StateSync:
         # Data driven coalesced re-query groups (profile 'refresh' section).
         self._refresh_groups = profile.refresh_groups
         self._refresh_triggers = tuple(
-            (key, tuple(group["on"]))
+            (key, tuple(group["on"]), bool(group.get("per_item")))
             for key, group in self._refresh_groups.items() if group.get("on")
         )
         self._refresh_scheduled: set[str] = set()
@@ -121,8 +121,8 @@ class StateSync:
                 self._tasks.create(self.query_current_sound_modes())
         # The first modelled line of a prefix answers our own resync.
         hits = {
-            group_id: prefix
-            for group_id, prefixes in self._refresh_triggers
+            group_id: line.partition(" ")[0] if per_item else prefix
+            for group_id, prefixes, per_item in self._refresh_triggers
             if (prefix := next((p for p in prefixes if line.startswith(p)), None)) is not None
         }
         fresh = {prefix for prefix in hits.values() if prefix not in self._seen_triggers}

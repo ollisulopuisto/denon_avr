@@ -40,6 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonAvrConfigEntry) -> 
 
     entry.runtime_data = coordinator
     registry = er.async_get(hass)
+    _remove_retired_entities(registry, entry, coordinator)
     coordinator.known_keys = _registered_keys(registry, entry, coordinator)
     _register_main_device(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -48,6 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonAvrConfigEntry) -> 
     def _follow_setup() -> None:
         _add_new_entities(coordinator)
         _enable_used_entities(hass, entry, coordinator)
+        _follow_versions(hass, entry, coordinator)
 
     _follow_setup()
     entry.async_on_unload(coordinator.async_add_listener(_follow_setup))
@@ -72,7 +74,8 @@ def _register_main_device(
         manufacturer=device.manufacturer or "Denon",
         model=device.model_name,
         name=device.model_name or "Denon AVR",
-        sw_version=device.firmware_version,
+        sw_version=device.firmware_label,
+        model_id=device.hardware_type,
         hw_version=device.hardware_label,
         serial_number=device.serial_number,
         configuration_url=coordinator.device.configuration_url or f"http://{coordinator.device.host}/",
@@ -83,6 +86,22 @@ def _register_main_device(
 def _identifier(coordinator: DenonAvrCoordinator) -> str:
     info = coordinator.device.discovery.device
     return catalog.device_identifier(info.mac_address, info.serial_number, coordinator.device.host)
+
+
+RETIRED_KEYS = ("sensor_network_module",)
+
+
+def _remove_retired_entities(registry: er.EntityRegistry, entry: DenonAvrConfigEntry, coordinator) -> None:
+    """Entities a newer version shows elsewhere (the network module is on the device card)."""
+
+    for key in RETIRED_KEYS:
+        entity_id = registry.async_get_entity_id(_platform_of(key), DOMAIN, f"{_identifier(coordinator)}_{key}")
+        if entity_id:
+            registry.async_remove(entity_id)
+
+
+def _platform_of(key: str) -> str:
+    return key.split("_", 1)[0]
 
 
 def _registered_keys(registry: er.EntityRegistry, entry: DenonAvrConfigEntry, coordinator) -> set[str]:
@@ -106,6 +125,19 @@ def _add_new_entities(coordinator: DenonAvrCoordinator) -> None:
         if new:
             _LOGGER.debug("Adding %d new %s entities: %s", len(new), platform, [e.key for e in new])
             async_add_entities(catalogue_entities(coordinator, platform, factories, new))
+
+
+@callback
+def _follow_versions(hass: HomeAssistant, entry: DenonAvrConfigEntry, coordinator) -> None:
+    """Keep the device cards current after a firmware update of the receiver."""
+
+    info = coordinator.device.discovery.device
+    wanted = {"sw_version": info.firmware_label, "hw_version": info.hardware_label, "model_id": info.hardware_type}
+    registry = dr.async_get(hass)
+    for device_entry in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        changes = {key: value for key, value in wanted.items() if value and getattr(device_entry, key) != value}
+        if changes:
+            registry.async_update_device(device_entry.id, **changes)
 
 
 @callback

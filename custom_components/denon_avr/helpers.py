@@ -244,3 +244,13 @@ def speaker_size_options(profile, group: str) -> dict[str, str]:
     if group in speakers.get("absent_selectable", []):
         options[speakers.get("absent_token", "NON")] = "None"
     return options
+
+
+def web_setting_attributes(device, controller, control_id: str) -> dict[str, object]:
+    """Whether a shown setup item can be changed now, and its own stored setting from telnet."""
+
+    attributes: dict[str, object] = {"settable": controller.available(control_id)}
+    own = device.own_setting(control_id)
+    if own:
+        attributes["own_setting"] = own
+    return attributes

@@ -124,14 +124,20 @@ def encode_control_value(profile: ProtocolProfile, spec: ControlSpec, value: obj
     return str(value)
 
 
-def control(profile: ProtocolProfile, control_id: str, value: object) -> str | None:
+def control(
+    profile: ProtocolProfile, control_id: str, value: object, reported: str | None = None, prefix: str | None = None
+) -> str | None:
+    """``reported``/``prefix``: how the receiver last wrote the item; a write follows that spelling."""
+
     spec = profile.control(control_id)
     if spec is None:
         return None
     argument = encode_control_value(profile, spec, value)
     if argument is None:
         return None
-    return f"{spec.prefix}{argument}"
+    if spec.get("numeric") and argument.isdigit() and reported and reported.isdigit():
+        argument = str(int(argument)).zfill(len(reported))
+    return f"{prefix or spec.prefix}{argument}"
 
 
 def _introspection_prefix(profile: ProtocolProfile, key: str, default: str) -> str:
@@ -173,16 +179,23 @@ def speaker_size(profile: ProtocolProfile, group: str, token: str) -> str:
 
 
 def introspection_queries(profile: ProtocolProfile) -> list[str]:
-    return [spec["query"] for spec in profile.introspection.values() if spec.get("query")]
+    return [query for spec in profile.introspection.values() for query in [spec.get("query"), *spec.get("queries", [])] if query]
 
 
 def static_resync_queries(profile: ProtocolProfile) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Cache immutable queries around the dynamic zone insertion point."""
     before = dict.fromkeys(
-        [spec.get("query") for spec in profile.introspection.values()]
-        + [spec.query for spec in profile.controls_by_scope("core")]
+        introspection_queries(profile) + [spec.query for spec in profile.controls_by_scope("core")]
     )
-    after = dict.fromkeys(spec.get("query") for spec in profile.readonly.values())
+    after = dict.fromkeys(
+        [spec.get("query") for spec in profile.readonly.values()]
+        + [profile.grammar.get(key, {}).get("query") for key in ("hdmi_setup", "audio_menu_status")]
+        + [
+            spec.get("query")
+            for spec in profile.grammar.get("status_strings", {}).values()
+            if isinstance(spec, dict)
+        ]
+    )
     return tuple(q for q in before if q), tuple(q for q in after if q)
 
 
@@ -212,10 +225,19 @@ def resync_queries(
     # Read only audio information.
     for query in after:
         add(query)
+    # Zone controls depend on the discovered zones, so they stay outside the static cache.
+    zones = {zone.id for zone in discovery.zones}
+    for spec in profile.zone_controls():
+        if spec.zone in zones:
+            add(spec.query)
     # Feature controls, only those the receiver advertises.
     for spec in profile.feature_controls():
         if spec.feature and discovery.supports(spec.feature):
             add(spec.query)
             add(spec.get("list_query"))
             add(spec.get("read_query"))
+    for spec in profile.controls.values():
+        if spec.scope != "feature" or discovery.supports(spec.feature or ""):
+            for variant in spec.variants:
+                add(variant.get("query"))
     return queries
