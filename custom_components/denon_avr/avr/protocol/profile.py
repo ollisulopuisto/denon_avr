@@ -98,6 +98,10 @@ class ProtocolProfile:
         }
         self.introspection: dict[str, dict[str, Any]] = raw.get("introspection", {})
         self.readonly: dict[str, dict[str, Any]] = raw.get("readonly", {})
+        # Momentary commands (buttons), each gated on a function the receiver advertises.
+        self.actions: dict[str, dict[str, Any]] = {
+            action_id: data for action_id, data in raw.get("actions", {}).items() if action_id != "doc"
+        }
         self.refresh: dict[str, Any] = raw.get("refresh", {})
         # Named after the interface in use: Deviceinfo on port 8080.
         self.interface_type: str | None = raw.get("receiver_type")

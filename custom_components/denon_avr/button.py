@@ -23,6 +23,7 @@ async def async_setup_entry(
 
     coordinator = entry.runtime_data
     factories = {
+        "action": lambda e: DenonAvrActionButton(coordinator, e.params["action_id"]),
         "eq_apply": lambda e: DenonAvrEqApply(coordinator),
         "eq_curve_copy": lambda e: DenonAvrEqCurveCopy(coordinator),
         "eq_set_defaults": lambda e: DenonAvrEqSetDefaults(coordinator),
@@ -209,3 +210,16 @@ class DenonAvrSpeakerLayoutDiscard(_SpeakerLayoutButton):
         self._layout.discard()
         _update_layout_issue(self.hass, self.coordinator)
         self.coordinator.async_update_listeners()
+
+
+class DenonAvrActionButton(DenonAvrEntity, ButtonEntity):
+    """A profile action: one fixed command sent when pressed."""
+
+    def __init__(self, coordinator: DenonAvrCoordinator, action_id: str) -> None:
+        super().__init__(coordinator, f"button_{action_id}")
+        self._action_id = action_id
+        self._attr_translation_key = action_id
+        self._attr_icon = coordinator.device.profile.actions[action_id].get("icon")
+
+    async def async_press(self) -> None:
+        await self.coordinator.device.async_run_action(self._action_id)

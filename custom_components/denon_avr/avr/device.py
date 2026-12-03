@@ -378,6 +378,21 @@ class DenonAvrDevice:
     async def async_select_quick_select(self, number: int) -> None:
         await self._control.select_quick_select(number)
 
+    def supported_actions(self) -> list[str]:
+        """The ids of the profile actions this receiver advertises."""
+
+        return [
+            action_id
+            for action_id, spec in self._profile.actions.items()
+            if self._discovery.supports(spec.get("feature", ""))
+        ]
+
+    async def async_run_action(self, action_id: str) -> None:
+        """Send a momentary profile action, only if the receiver advertises it."""
+
+        if action_id in self.supported_actions():
+            await self._control.run_action(action_id)
+
     async def async_select_sound_mode_group(self, code: str) -> None:
         await self._control.select_sound_mode_group(code)
 

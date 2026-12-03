@@ -95,6 +95,13 @@ def quick_select(profile: ProtocolProfile, number: int) -> str | None:
     return f"{prefix}{int(number)}" if prefix else None
 
 
+def action(profile: ProtocolProfile, action_id: str) -> str | None:
+    """The fixed command of a momentary profile action."""
+
+    spec = profile.actions.get(action_id)
+    return spec.get("command") if spec else None
+
+
 def encode_control_value(profile: ProtocolProfile, spec: ControlSpec, value: object) -> str | None:
     """Encode a Python value into the wire argument for a control."""
 

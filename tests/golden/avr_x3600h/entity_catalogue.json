@@ -29,6 +29,34 @@
  },
  {
   "enabled": true,
+  "key": "button_quick_select_1_save",
+  "kind": "action",
+  "platform": "button",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "button_quick_select_2_save",
+  "kind": "action",
+  "platform": "button",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "button_quick_select_3_save",
+  "kind": "action",
+  "platform": "button",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
+  "key": "button_quick_select_4_save",
+  "kind": "action",
+  "platform": "button",
+  "sub_device": null
+ },
+ {
+  "enabled": true,
   "key": "media_player_main",
   "kind": "zone",
   "platform": "media_player",

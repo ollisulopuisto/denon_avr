@@ -80,7 +80,7 @@ legacy `MSPL2*`/`MSPL2X*`/`MSNEO:6*`/`MSDSD*`/`MSAUDYSSEY DSX`.
 |-------|----------|----------|
 | `MS` | Sound mode select / `?` | `[x]` sound_mode (+ media player), list discovered |
 | `MSALL ZONE STEREO` / `MNZST` | All-zone stereo | `[x]` all_zone_stereo (state derived from `MS`) |
-| `MSQUICK0..5`, `MSQUICK ?`, `MSQUICKn MEMORY` | Quick select recall/store | `[~]` quick_select (recall); store `[action]` |
+| `MSQUICK0..5`, `MSQUICK ?`, `MSQUICKn MEMORY` | Quick select recall/store | `[x]` quick_select (recall); store: buttons `quick_select_n_save` (gated on `Quick Selectn`) |
 | `MSSMG` | Sound-mode genre group (reported MOV/MUS/GAM/PUR) | `[~]` sound_mode_genre |
 
 ## 5. Surround parameters (`PS…`)
